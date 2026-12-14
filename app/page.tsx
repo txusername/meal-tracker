@@ -445,7 +445,7 @@ function AppInner() {
                         style={{ width: '100%', background: '#1e1e1e', border: '1px solid #2a2a2a', borderRadius: '10px', padding: '12px 14px', marginBottom: '8px', textAlign: 'left', cursor: 'pointer' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                           <span style={{ fontSize: '14px', fontWeight: 500, color: '#f0ece4' }}>{meal.name}</span>
-                          <span style={{ fontSize: '13px', color: '#c8b89a', fontFamily: "'DM Mono', monospace" }}>{meal.calories} cal</span>
+                          <span style={{ fontSize: '13px', color: '#c8b89a', fontFamily: "'DM Mono', monospace" }}>{Number(meal.calories)} cal</span>
                         </div>
                         <div style={{ fontSize: '11px', color: '#555', fontFamily: "'DM Mono', monospace", marginTop: '4px' }}>
                           P{meal.protein}g · C{meal.carbs}g · Fi{meal.fiber}g · Fa{meal.fat}g
@@ -596,7 +596,7 @@ function MacroBar({ macros, targets }: { macros: any, targets: Targets | null })
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-        <span style={{ fontSize: '13px', fontFamily: "'DM Mono', monospace", color: '#c8b89a' }}>{macros.calories}<span style={{ color: '#444' }}>{targets ? `/${targets.calories}` : ''}</span></span>
+        <span style={{ fontSize: '13px', fontFamily: "'DM Mono', monospace", color: '#c8b89a' }}>{Math.round(macros.calories * 10) / 10}<span style={{ color: '#444' }}>{targets ? `/${targets.calories}` : ''}</span></span>
         <span style={{ fontSize: '11px', color: '#555', fontFamily: "'DM Mono', monospace" }}>KCAL</span>
       </div>
       <div style={{ height: '4px', background: '#1e1e1e', borderRadius: '2px', marginBottom: '12px', overflow: 'hidden' }}>
@@ -650,7 +650,7 @@ function TodayView({ slots, onCheck, onLogOneOff }: { slots: PlanSlot[], onCheck
                         {planSlot.name}
                       </span>
                       <span style={{ fontSize: '13px', color: '#c8b89a', fontFamily: "'DM Mono', monospace", flexShrink: 0, marginLeft: '8px' }}>
-                        {planSlot.calories} cal
+                        {Number(planSlot.calories)} cal
                       </span>
                     </div>
                     <div style={{ fontSize: '11px', color: '#555', fontFamily: "'DM Mono', monospace", marginTop: '4px' }}>
@@ -735,7 +735,7 @@ function MealsView({ meals, onAdd, onEdit }: { meals: Meal[], onAdd: () => void,
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '14px', fontWeight: 500 }}>{meal.name}</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ fontSize: '13px', color: '#c8b89a', fontFamily: "'DM Mono', monospace" }}>{meal.calories}</span>
+                    <span style={{ fontSize: '13px', color: '#c8b89a', fontFamily: "'DM Mono', monospace" }}>{Number(meal.calories)}</span>
                     <button onClick={() => onEdit(meal)}
                       style={{ background: 'none', border: '1px solid #2a2a2a', borderRadius: '6px', color: '#555', fontSize: '11px',
                         fontFamily: "'DM Mono', monospace", padding: '3px 8px', cursor: 'pointer', letterSpacing: '0.5px' }}>
