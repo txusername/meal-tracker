@@ -1,6 +1,7 @@
 import { sql } from '../../../lib/db';
 import { aggregateCompliance } from '../../../lib/compliance';
 import { NextRequest, NextResponse } from 'next/server';
+import { getTargets, setTargets } from '../../../lib/targets';
 
 // Verify MCP auth token
 function verifyToken(req: NextRequest): boolean {
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
           ORDER BY mp.plan_date, mp.meal_slot
         `;
 
-        return NextResponse.json({ compliance: aggregateCompliance(rows as any) });
+        return NextResponse.json({ compliance: aggregateCompliance(rows as any), targets: await getTargets().catch(() => null) });
       }
 
       case 'get_meals': {
@@ -83,6 +84,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true });
       }
       
+      case 'get_targets': {
+        return NextResponse.json({ targets: await getTargets() });
+      }
+
+      case 'set_targets': {
+        // data: { calories, protein, carbs, fiber, fat }
+        const error = await setTargets(data, 'coaching panel');
+        if (error) return NextResponse.json({ error }, { status: 400 });
+        return NextResponse.json({ success: true, targets: await getTargets() });
+      }
+
       default:
         return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
     }
@@ -97,6 +109,6 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json({
     status: 'ok',
-    actions: ['post_weekly_plan', 'add_meal', 'get_compliance', 'get_meals']
+    actions: ['post_weekly_plan', 'add_meal', 'get_compliance', 'get_meals', 'clear_meal_slot', 'clear_day_plan', 'get_targets', 'set_targets']
   });
 }

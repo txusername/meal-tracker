@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS meals (
   id SERIAL PRIMARY KEY,
   name VARCHAR(255) NOT NULL,
   category VARCHAR(50) NOT NULL, -- breakfast, pre_workout, post_workout, lunch, dinner, snack
-  calories INT NOT NULL,
+  calories NUMERIC(7,1) NOT NULL,
   protein DECIMAL(6,1) NOT NULL,
   carbs DECIMAL(6,1) NOT NULL,
   fiber DECIMAL(6,1) NOT NULL DEFAULT 0,
@@ -45,3 +45,28 @@ INSERT INTO meals (name, category, calories, protein, carbs, fiber, fat, notes) 
 ('Overnight Oats + Protein Powder', 'breakfast', 490, 38, 60, 8, 12, 'Prep night before'),
 ('Rice + Ground Beef + Peppers', 'lunch', 540, 42, 55, 4, 14, 'Extra lean ground beef')
 ON CONFLICT DO NOTHING;
+
+-- Signed-in devices (Android app, PWA). Only SHA-256 hashes of tokens are stored.
+CREATE TABLE IF NOT EXISTS device_tokens (
+  id SERIAL PRIMARY KEY,
+  token_hash CHAR(64) UNIQUE NOT NULL,
+  device_name VARCHAR(100),
+  created_at TIMESTAMP DEFAULT NOW(),
+  last_used_at TIMESTAMP,
+  revoked_at TIMESTAMP
+);
+
+-- Wrong-PIN attempts, for the sign-in lockout
+CREATE TABLE IF NOT EXISTS auth_failures (id SERIAL PRIMARY KEY, created_at TIMESTAMP DEFAULT NOW());
+
+-- Shared daily macro targets (single row)
+CREATE TABLE IF NOT EXISTS macro_targets (
+  id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  calories NUMERIC(7,1) NOT NULL,
+  protein NUMERIC(6,1) NOT NULL,
+  carbs NUMERIC(6,1) NOT NULL,
+  fiber NUMERIC(6,1) NOT NULL,
+  fat NUMERIC(6,1) NOT NULL,
+  updated_at TIMESTAMP DEFAULT NOW(),
+  updated_by VARCHAR(50)
+);

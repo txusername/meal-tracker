@@ -1,14 +1,17 @@
 import { sql } from '../../../lib/db';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAuth } from '../../../lib/auth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   try {
     await sql`
       CREATE TABLE IF NOT EXISTS meals (
         id SERIAL PRIMARY KEY,
         name VARCHAR(255) NOT NULL,
         category VARCHAR(50) NOT NULL,
-        calories INT NOT NULL,
+        calories NUMERIC(7,1) NOT NULL,
         protein DECIMAL(6,1) NOT NULL,
         carbs DECIMAL(6,1) NOT NULL,
         fiber DECIMAL(6,1) NOT NULL DEFAULT 0,

@@ -1,7 +1,10 @@
 import { sql } from '../../../../lib/db';
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAuth } from '../../../../lib/auth';
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const { name, category, calories, protein, carbs, fiber, fat, notes, one_off } = await req.json();

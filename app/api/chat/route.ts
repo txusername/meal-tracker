@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAuth } from '../../../lib/auth';
 import Anthropic from '@anthropic-ai/sdk';
 import { sql } from '../../../lib/db';
 import { aggregateCompliance } from '../../../lib/compliance';
+import { getTargets } from '../../../lib/targets';
 
 const client = new Anthropic();
 
@@ -35,7 +37,7 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: 'get_meal_compliance',
-    description: "Get Drew's meal compliance and macro nutrition data for recent days — per-day checked/planned counts, compliance %, and macro totals (calories, protein, carbs, fat, fiber) from checked-off meals",
+    description: "Get Drew's meal compliance and macro nutrition data for recent days — per-day checked/planned counts, compliance %, and macro totals (calories, protein, carbs, fat, fiber) from checked-off meals, plus his current daily targets",
     input_schema: {
       type: 'object' as const,
       properties: {
@@ -77,7 +79,7 @@ async function getMealCompliance(days = 7) {
     ORDER BY mp.plan_date DESC, mp.meal_slot
   `;
 
-  return aggregateCompliance(rows as any);
+  return { days: aggregateCompliance(rows as any), daily_targets: await getTargets().catch(() => null) };
 }
 
 async function executeTool(name: string, input: Record<string, unknown>) {
@@ -86,7 +88,9 @@ async function executeTool(name: string, input: Record<string, unknown>) {
   return { error: `Unknown tool: ${name}` };
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   try {
     const rows = await sql`
       SELECT id, role, content, created_at FROM conversations
@@ -99,6 +103,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   try {
     const { message } = await req.json();
     if (!message?.trim()) return NextResponse.json({ error: 'Message required' }, { status: 400 });

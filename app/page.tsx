@@ -19,8 +19,12 @@ function PinScreen({ onUnlock }: { onUnlock: () => void }) {
   };
 
   const verify = async (code: string) => {
-    const res = await fetch(`/api/pin?pin=${code}`);
-    const data = await res.json();
+    const res = await fetch('/api/pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: code }),
+    });
+    const data = await res.json().catch(() => ({ valid: false }));
     if (data.valid) {
       localStorage.setItem('panel_pin_ok', '1');
       onUnlock();
@@ -83,7 +87,7 @@ const MEAL_SLOTS = [
   { key: 'snack', label: 'Snack', emoji: '🥜' },
 ];
 
-const TARGETS = { calories: 2600, protein: 185, carbs: 270, fiber: 35, fat: 75 };
+type Targets = { calories: number; protein: number; carbs: number; fiber: number; fat: number };
 
 interface Meal {
   id: number; name: string; category: string;
@@ -102,11 +106,21 @@ export default function App() {
   const [unlocked, setUnlocked] = useState(false);
   const [checkingPin, setCheckingPin] = useState(true);
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const ok = localStorage.getItem('panel_pin_ok');
-      if (ok === '1') setUnlocked(true);
+    if (typeof window === 'undefined') return;
+    if (localStorage.getItem('panel_pin_ok') !== '1') {
       setCheckingPin(false);
+      return;
     }
+    // The API now needs a session cookie. An install that unlocked before
+    // cookies existed has none, so it asks for the PIN once more.
+    fetch('/api/auth/session')
+      .then(r => r.json())
+      .then(({ authenticated }) => {
+        if (authenticated) setUnlocked(true);
+        else localStorage.removeItem('panel_pin_ok');
+      })
+      .catch(() => setUnlocked(true)) // offline: let the cached UI open
+      .finally(() => setCheckingPin(false));
   }, []);
   if (checkingPin) return null;
   if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />;
@@ -149,6 +163,15 @@ function AppInner() {
     const res = await fetch('/api/meals');
     const data = await res.json();
     setMeals(Array.isArray(data) ? data : []);
+  }, []);
+
+  // Shared targets, set from the Android app or the coaching panel. 204 = not set yet.
+  const [targets, setTargets] = useState<Targets | null>(null);
+  useEffect(() => {
+    fetch('/api/targets')
+      .then(r => (r.status === 200 ? r.json() : null))
+      .then(t => setTargets(t && !t.error ? t : null))
+      .catch(() => {});
   }, []);
 
   useEffect(() => { fetchPlan(); }, [fetchPlan]);
@@ -325,7 +348,7 @@ function AppInner() {
             <div style={{ fontSize: '12px', color: '#666', marginBottom: '8px', fontFamily: "'DM Mono', monospace" }}>
               {format(selectedDate, 'EEEE, MMM d').toUpperCase()} · {checkedSlots.length}/{todaySlots.length} MEALS
             </div>
-            <MacroBar macros={todayMacros} targets={TARGETS} />
+            <MacroBar macros={todayMacros} targets={targets} />
           </div>
         )}
       </div>
@@ -562,7 +585,8 @@ function AppInner() {
   );
 }
 
-function MacroBar({ macros, targets }: { macros: any, targets: any }) {
+function MacroBar({ macros, targets }: { macros: any, targets: Targets | null }) {
+  const pct = (v: number, t?: number) => (t ? Math.min(100, (v / t) * 100) : 0);
   const items = [
     { key: 'protein', label: 'P', color: '#7eb8a4' },
     { key: 'carbs', label: 'C', color: '#c8b89a' },
@@ -572,18 +596,18 @@ function MacroBar({ macros, targets }: { macros: any, targets: any }) {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-        <span style={{ fontSize: '13px', fontFamily: "'DM Mono', monospace", color: '#c8b89a' }}>{macros.calories}<span style={{ color: '#444' }}>/{targets.calories}</span></span>
+        <span style={{ fontSize: '13px', fontFamily: "'DM Mono', monospace", color: '#c8b89a' }}>{macros.calories}<span style={{ color: '#444' }}>{targets ? `/${targets.calories}` : ''}</span></span>
         <span style={{ fontSize: '11px', color: '#555', fontFamily: "'DM Mono', monospace" }}>KCAL</span>
       </div>
       <div style={{ height: '4px', background: '#1e1e1e', borderRadius: '2px', marginBottom: '12px', overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${Math.min(100, (macros.calories / targets.calories) * 100)}%`, background: '#c8b89a', borderRadius: '2px', transition: 'width 0.5s ease' }} />
+        <div style={{ height: '100%', width: `${pct(macros.calories, targets?.calories)}%`, background: '#c8b89a', borderRadius: '2px', transition: 'width 0.5s ease' }} />
       </div>
       <div style={{ display: 'flex', gap: '12px' }}>
         {items.map(item => (
           <div key={item.key} style={{ flex: 1 }}>
             <div style={{ fontSize: '10px', color: '#555', fontFamily: "'DM Mono', monospace", marginBottom: '4px' }}>{item.label}</div>
             <div style={{ height: '3px', background: '#1e1e1e', borderRadius: '2px', overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${Math.min(100, ((macros as any)[item.key] / (targets as any)[item.key]) * 100)}%`, background: item.color, borderRadius: '2px', transition: 'width 0.5s ease' }} />
+              <div style={{ height: '100%', width: `${pct((macros as any)[item.key], (targets as any)?.[item.key])}%`, background: item.color, borderRadius: '2px', transition: 'width 0.5s ease' }} />
             </div>
             <div style={{ fontSize: '10px', color: '#444', fontFamily: "'DM Mono', monospace", marginTop: '3px' }}>{Math.round((macros as any)[item.key])}g</div>
           </div>

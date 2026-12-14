@@ -16,6 +16,4 @@ export const MEAL_SLOTS = [
   { key: 'snack', label: 'Snack', emoji: '🥜' },
 ];
 
-export const MACRO_TARGETS = {
-  calories: 2600, protein: 185, carbs: 270, fiber: 35, fat: 75,
-};
+// Macro targets live in the macro_targets table (see lib/targets.ts), not in code.
