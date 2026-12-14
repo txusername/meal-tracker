@@ -50,7 +50,7 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: 'get_body_composition',
-    description: "Get Drew's scale readings, newest first: weight, body fat %, lean mass, water and bone mass (masses in kg; he thinks in pounds). Values the scale didn't share are null. An empty list means none have synced.",
+    description: "Get Drew's scale readings, newest first: weight, body fat %, and lean mass worked out from those two (masses in kg; he thinks in pounds). Missing values are null. An empty list means none have synced.",
     input_schema: {
       type: 'object' as const,
       properties: {

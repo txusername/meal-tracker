@@ -81,8 +81,5 @@ CREATE TABLE IF NOT EXISTS app_push_tokens (
 CREATE TABLE IF NOT EXISTS body_measurements (
   measured_at TIMESTAMPTZ PRIMARY KEY,
   weight_kg NUMERIC(6,2),
-  body_fat_pct NUMERIC(5,2),
-  lean_mass_kg NUMERIC(6,2),
-  water_kg NUMERIC(6,2),
-  bone_kg NUMERIC(5,2)
+  body_fat_pct NUMERIC(5,2)
 );
