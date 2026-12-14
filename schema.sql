@@ -70,3 +70,19 @@ CREATE TABLE IF NOT EXISTS macro_targets (
   updated_at TIMESTAMP DEFAULT NOW(),
   updated_by VARCHAR(50)
 );
+
+-- Android app push tokens, for Briggs' notifications
+CREATE TABLE IF NOT EXISTS app_push_tokens (
+  token VARCHAR(200) PRIMARY KEY,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Weigh-ins synced from Health Connect by the Android app
+CREATE TABLE IF NOT EXISTS body_measurements (
+  measured_at TIMESTAMPTZ PRIMARY KEY,
+  weight_kg NUMERIC(6,2),
+  body_fat_pct NUMERIC(5,2),
+  lean_mass_kg NUMERIC(6,2),
+  water_kg NUMERIC(6,2),
+  bone_kg NUMERIC(5,2)
+);

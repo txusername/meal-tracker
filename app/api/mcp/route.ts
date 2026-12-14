@@ -2,6 +2,7 @@ import { sql } from '../../../lib/db';
 import { aggregateCompliance } from '../../../lib/compliance';
 import { NextRequest, NextResponse } from 'next/server';
 import { getTargets, setTargets } from '../../../lib/targets';
+import { clampDays, getMeasurements } from '../../../lib/body';
 
 // Verify MCP auth token
 function verifyToken(req: NextRequest): boolean {
@@ -88,6 +89,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ targets: await getTargets() });
       }
 
+      case 'get_body_composition': {
+        // data: { days }
+        return NextResponse.json({ measurements: await getMeasurements(clampDays(data?.days, 30)) });
+      }
+
       case 'set_targets': {
         // data: { calories, protein, carbs, fiber, fat }
         const error = await setTargets(data, 'coaching panel');
@@ -109,6 +115,6 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json({
     status: 'ok',
-    actions: ['post_weekly_plan', 'add_meal', 'get_compliance', 'get_meals', 'clear_meal_slot', 'clear_day_plan', 'get_targets', 'set_targets']
+    actions: ['post_weekly_plan', 'add_meal', 'get_compliance', 'get_meals', 'clear_meal_slot', 'clear_day_plan', 'get_targets', 'set_targets', 'get_body_composition']
   });
 }

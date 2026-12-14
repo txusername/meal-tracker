@@ -85,5 +85,31 @@ export async function GET(req: NextRequest) {
     results.push('macro_targets: ok');
   } catch (e: any) { results.push(`macro_targets: ${e.message}`); }
 
+  // Android app push tokens, for Briggs' notifications.
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS app_push_tokens (
+        token VARCHAR(200) PRIMARY KEY,
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `;
+    results.push('app_push_tokens: ok');
+  } catch (e: any) { results.push(`app_push_tokens: ${e.message}`); }
+
+  // Weigh-ins synced from Health Connect by the Android app.
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS body_measurements (
+        measured_at TIMESTAMPTZ PRIMARY KEY,
+        weight_kg NUMERIC(6,2),
+        body_fat_pct NUMERIC(5,2),
+        lean_mass_kg NUMERIC(6,2),
+        water_kg NUMERIC(6,2),
+        bone_kg NUMERIC(5,2)
+      )
+    `;
+    results.push('body_measurements: ok');
+  } catch (e: any) { results.push(`body_measurements: ${e.message}`); }
+
   return NextResponse.json({ success: true, results });
 }

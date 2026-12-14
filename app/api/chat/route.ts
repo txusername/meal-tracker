@@ -4,6 +4,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { sql } from '../../../lib/db';
 import { aggregateCompliance } from '../../../lib/compliance';
 import { getTargets } from '../../../lib/targets';
+import { clampDays, getMeasurements } from '../../../lib/body';
+import { fetchHevyWorkouts, HevyError } from '../../../lib/hevy';
 
 const client = new Anthropic();
 
@@ -46,19 +48,24 @@ const tools: Anthropic.Tool[] = [
       required: [],
     },
   },
+  {
+    name: 'get_body_composition',
+    description: "Get Drew's scale readings, newest first: weight, body fat %, lean mass, water and bone mass (masses in kg; he thinks in pounds). Values the scale didn't share are null. An empty list means none have synced.",
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        days: { type: 'number', description: 'Number of days to look back (default 30)' },
+      },
+      required: [],
+    },
+  },
 ];
 
 async function getRecentWorkouts(count = 5) {
-  const key = process.env.HEVY_API_KEY;
-  if (!key) return { error: 'Hevy API key not configured' };
   try {
-    const res = await fetch(`https://api.hevyapp.com/v1/workouts?pageSize=${Math.min(count, 10)}`, {
-      headers: { 'api-key': key },
-    });
-    if (!res.ok) return { error: `Hevy API error: ${res.status}` };
-    return res.json();
-  } catch {
-    return { error: 'Failed to fetch Hevy data' };
+    return await fetchHevyWorkouts(1, Math.min(count, 10));
+  } catch (e) {
+    return { error: e instanceof HevyError ? e.message : 'Failed to fetch Hevy data' };
   }
 }
 
@@ -85,6 +92,9 @@ async function getMealCompliance(days = 7) {
 async function executeTool(name: string, input: Record<string, unknown>) {
   if (name === 'get_recent_workouts') return getRecentWorkouts((input.count as number) || 5);
   if (name === 'get_meal_compliance') return getMealCompliance((input.days as number) || 7);
+  if (name === 'get_body_composition') {
+    return getMeasurements(clampDays(input.days, 30)).catch(() => ({ error: 'Failed to fetch body composition' }));
+  }
   return { error: `Unknown tool: ${name}` };
 }
 
@@ -92,11 +102,12 @@ export async function GET(req: NextRequest) {
   const denied = await requireAuth(req);
   if (denied) return denied;
   try {
+    // The latest 50, returned oldest first.
     const rows = await sql`
       SELECT id, role, content, created_at FROM conversations
-      ORDER BY created_at ASC LIMIT 50
+      ORDER BY created_at DESC, id DESC LIMIT 50
     `;
-    return NextResponse.json(rows);
+    return NextResponse.json(rows.reverse());
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
@@ -112,12 +123,15 @@ export async function POST(req: NextRequest) {
     await sql`INSERT INTO conversations (role, content) VALUES ('user', ${message})`;
 
     const history = await sql`
-      SELECT role, content FROM conversations ORDER BY created_at DESC LIMIT 20
+      SELECT role, content FROM conversations ORDER BY created_at DESC, id DESC LIMIT 20
     `;
     const messages: Anthropic.MessageParam[] = (history as any[]).reverse().map(r => ({
       role: r.role as 'user' | 'assistant',
       content: r.content,
     }));
+
+    // The API needs a user message first, but a check-in can land at the top of the window.
+    while (messages.length && messages[0].role === 'assistant') messages.shift();
 
     let loopMessages = [...messages];
     let responseText = '';
